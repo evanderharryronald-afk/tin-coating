@@ -1,0 +1,142 @@
+# ═══════════════════════════════════════════════════════════════
+#  merge_tool / merge_config.yaml
+#  主副表 ETL 聚合专用配置，与 Task1/config.yaml（清洗+特征工程）完全独立。
+#
+#  运行方式：
+#    python tin_coating/data/merge.py                          # 默认读本文件
+#    python tin_coating/data/merge.py --config <任意路径>       # 显式指定
+#
+#  伴生文件（与本文件同级，Task1/ 根目录）：
+#    - rename_patch.yaml          主表头 openpyxl 识别偏差的列名更正字典
+#    - master_schema_cache.json   自动生成的表头结构缓存（改完 header/keep_columns 会自动失效重建）
+# ═══════════════════════════════════════════════════════════════
+
+# ── 主表配置 ────────────────────────────────────────────────────
+master:
+  filename: "ProdcoilDataSReport.xlsx"
+  search_root: "data/ETL1 Data/ETL1 25.6-26.6"
+  # 精确匹配 .xlsx 后缀（openpyxl 可直接读）；xls/csv 格式的主表需另行处理
+  search_pattern: "*/ProdcoilDataSReport.xlsx"
+
+  # 主表表头行范围和数据起始行（行号从 1 开始计数）
+  header_row_start: 11
+  header_row_end: 14
+  data_start_row: 15
+
+  # 需要保留的列，用 Excel 列字母表示（不区分大小写）。
+  keep_columns:
+    - "E"    # Coil ID
+    - "F"    # Steel Grade
+    - "H"    # Produce Time
+    - "P"    # Dimension_[mm]_Thickness
+    - "Q"    # Dimension_[mm]_Width
+    - "S"    # Dimension_[mm]_Length
+    - "AL"   # Process_Avg
+    - "KN"   # GL_1_Avg
+    - "KS"   # GL_2_Avg
+    - "KW"   # GL_3_Avg
+    - "LA"   # GL_4_Avg
+    - "LE"   # GL_5_Avg
+    - "LI"   # GL_6_Avg
+    - "LM"   # GL_7_Avg
+    - "LQ"   # GL_8_Avg
+    - "LU"   # GL_9_Avg
+    - "LY"   # GL_10_Avg
+    - "MC"   # GL_11_Avg
+    - "MG"   # GL_12_Avg
+    - "MK"   # GL_13_Avg
+    - "MO"   # GL_14_Avg
+    - "MS"   # GL_15_Avg
+    - "MW"   # GL_16_Avg
+    - "NA"   # GL_17_Avg
+    - "NE"   # GL_18_Avg
+    - "NI"   # GL_19_Avg
+    - "NM"   # GL_20_Avg
+    - "NQ"   # GL_21_Avg
+    - "NU"   # GL_22_Avg
+    - "NY"   # GL_23_Avg
+    - "OC"   # GL_24_Avg
+    - "OG"   # GL_25_Avg
+    - "OK"   # GL_26_Avg
+    - "OO"   # GL_27_Avg
+    - "OS"   # GL_28_Avg
+    - "OW"   # GL_29_Avg
+    - "PA"   # GL_30_Avg
+    - "PE"   # GL_31_Avg
+    - "PI"   # GL_32_Avg
+    - "PM"   # GL_33_Avg
+    - "PR"   # GL_34_Avg
+    - "PW"   # GL_35_Avg
+    - "QA"   # GL_36_Avg
+    - "RX"   # Tin Weight_Setpoints[g/m2]_GALV_WEIGHT_TOP_Avg
+    - "SA"   # Tin Weight_Setpoints[g/m2]_GALV_WEIGHT_TOP_Max
+    - "SB"   # Tin Weight_Setpoints[g/m2]_GALV_WEIGHT_TOP_Min
+    - "SD"   # Tin Weight_Setpoints[g/m2]_GALV_WEIGHT_BOT_Avg
+    - "SE"   # Tin Weight_Setpoints[g/m2]_GALV_WEIGHT_BOT_Max
+    - "SF"   # Tin Weight_Setpoints[g/m2]_GALV_WEIGHT_BOT_Min
+    - "SI"   # Tin Weight_Actual[g/m2]_GALV_WEIGHT_TOP_Avg
+    - "SK"   # Tin Weight_Actual[g/m2]_GALV_WEIGHT_TOP_Max
+    - "SL"   # Tin Weight_Actual[g/m2]_GALV_WEIGHT_TOP_Min
+    - "SN"   # Tin Weight_Actual[g/m2]_GALV_WEIGHT_BOT_Avg
+    - "SO"   # Tin Weight_Actual[g/m2]_GALV_WEIGHT_BOT_Max
+    - "SP"   # Tin Weight_Actual[g/m2]_GALV_WEIGHT_BOT_Min
+
+# ── 副表配置（列表，支持多副表，按顺序依次合并）──────────────────
+sub_tables:
+
+  - path: "data/Analysis Center Data/25.6-26.6分析中心检测值.csv"
+
+    # 关键字段配置
+    join_key:
+      master_col: "E"            # 主表关键字段的列字母（对应 Coil ID）
+      sub_col:    "出口材料号(XA1)"      # 副表关键字段的列名
+      unmatched:  "drop"         # 主表行在副表无匹配时：drop=删除该行；keep=保留填空值（默认）
+      all_null:   "drop"         # 匹配到但副表保留列全为空时：drop=删除；keep=保留（默认）
+
+      # 前置剪枝：副表中任意一列为空即剔除整行（降低 groupby 规模）
+      required_columns:
+        - "上表面镀层重量A(XA1_0)"
+#        - "上表面镀层重量C(XA1_0)"
+#        - "上表面镀层重量D(XA1_0)"
+#        - "上表面镀层重量W(XA1_0)"
+#        - "下表面镀层重量A(XA1_0)"
+#        - "下表面镀层重量C(XA1_0)"
+#        - "下表面镀层重量D(XA1_0)"
+#        - "下表面镀层重量W(XA1_0)"
+
+    # 副表需要保留的列及其合并策略
+    # 支持策略：mean / sum / max / min / first / first_nonempty / join_unique
+    keep_columns:
+      - col: "上表面镀层重量A(XA1_0)"
+        strategy: mean
+      - col: "上表面镀层重量C(XA1_0)"
+        strategy: mean
+      - col: "上表面镀层重量D(XA1_0)"
+        strategy: mean
+      - col: "上表面镀层重量W(XA1_0)"
+        strategy: mean
+      - col: "下表面镀层重量A(XA1_0)"
+        strategy: mean
+      - col: "下表面镀层重量C(XA1_0)"
+        strategy: mean
+      - col: "下表面镀层重量D(XA1_0)"
+        strategy: mean
+      - col: "下表面镀层重量W(XA1_0)"
+        strategy: mean
+      - col: "上表面镀层标准重量(XA1_0)"
+        strategy: mean
+      - col: "上表面镀层重量_最大(XA1_0)"
+        strategy: mean
+      - col: "上表面镀层重量_最小(XA1_0)"
+        strategy: mean
+      - col: "下表面镀层标准重量(XA1_0)"
+        strategy: mean
+      - col: "下表面镀层重量_最大(XA1_0)"
+        strategy: mean
+      - col: "下表面镀层重量_最小(XA1_0)"
+        strategy: mean
+
+# ── 输出配置 ────────────────────────────────────────────────────
+output:
+  path: "result/data/merged_data/merged_result_latest.xlsx"
+  sheet_name: "Result"

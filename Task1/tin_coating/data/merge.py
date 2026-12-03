@@ -340,6 +340,19 @@ def merge_one_sub(master_df: pd.DataFrame, sub_cfg: dict, base_dir: Path) -> pd.
     if sub_key_col != master_key_col and sub_key_col in result.columns:
         result = result.drop(columns=[sub_key_col])
 
+    # ── all_null: 主表匹配到副表但副表保留列全为空时的处理 ──
+    # agg_df 已过 rename_dict，其列去掉 sub_key_col 就是 join 后副表新增列的实际列名
+    all_null_action = join_key.get('all_null', 'keep').strip().lower()
+    if all_null_action == 'drop':
+        sub_cols_here = [c for c in agg_df.columns if c != sub_key_col]
+        if sub_cols_here:
+            mask_all_null = result[sub_cols_here].isna().all(axis=1)
+            drop_cnt = int(mask_all_null.sum())
+            if drop_cnt > 0:
+                before = len(result)
+                result = result.loc[~mask_all_null].copy()
+                log(f"   ⚡ [all_null] 剔除副表保留列全为空的 {drop_cnt} 行（{before} → {len(result)}）")
+
     result.attrs['col_letter_map'] = master_df.attrs.get('col_letter_map', {})
     log(f"   ✅ 合并完成：最终保留 {len(result)} 行")
     return result
@@ -359,7 +372,11 @@ def main():
     if args.config:
         cfg_path = Path(args.config)
     else:
-        cfg_path = Path(__file__).parent / "config.yaml"
+        # 优先 Task1 根目录的 merge_config.yaml（与 rename_patch.yaml / master_schema_cache.json 同级）
+        task1_root = Path(__file__).resolve().parent.parent.parent  # tin_coating/data/ → tin_coating/ → Task1/
+        merge_cfg = task1_root / "merge_config.yaml"
+        legacy_cfg = Path(__file__).parent / "config.yaml"
+        cfg_path = merge_cfg if merge_cfg.exists() else legacy_cfg
 
     if not cfg_path.exists():
         die(f"配置文件不存在: {cfg_path}")
@@ -371,11 +388,38 @@ def main():
 
     # ── 读取主表 ──
     master_cfg = cfg['master']
-    search_root = Path(master_cfg['search_root'])
+    search_root = (base_dir / master_cfg['search_root']).resolve()
     pattern = master_cfg.get('search_pattern', f"*/{master_cfg['filename']}")
-    master_paths = sorted(search_root.glob(pattern))
+
+    # 扩展搜索：同时覆盖 xlsx / xls / csv 三种常见主表格式
+    # （原始 pattern 写精确后缀，这里额外尝试其他后缀）
+    master_paths = []
+    base_search = sorted(search_root.glob(pattern))
+
+    # 如果只匹配到 xlsx（pattern 通常写精确后缀如 *.xlsx），再补搜 .xls 和 .csv
+    if base_search and pattern.endswith('.xlsx'):
+        master_paths.extend(base_search)
+        other_patterns = [
+            pattern[:-5] + '.xls',
+            pattern[:-5] + '.csv',
+        ]
+        for pat in other_patterns:
+            extra = sorted(search_root.glob(pat))
+            for p in extra:
+                # 去重：避免 glob 结果与 base_search 重复
+                if p.resolve() not in {bp.resolve() for bp in master_paths}:
+                    master_paths.append(p)
+    else:
+        master_paths = base_search
+
     if not master_paths:
         die(f"在 {search_root} 下按 '{pattern}' 未找到任何主表文件。")
+
+    # 提示非 xlsx 主表暂跳过（openpyxl 只读引擎不兼容 xls/csv 主表）
+    skipped = [p for p in master_paths if p.suffix.lower() != '.xlsx']
+    master_paths = [p for p in master_paths if p.suffix.lower() == '.xlsx']
+    if skipped:
+        warn(f"以下主表格式 openpyxl 暂不兼容，已跳过：{[p.name for p in skipped]}")
 
     log(f"共找到 {len(master_paths)} 个主表文件：")
 

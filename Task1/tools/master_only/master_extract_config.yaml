@@ -1,0 +1,80 @@
+# ═══════════════════════════════════════════════════════════════
+#  master_extract_config.yaml
+#  主表预处理专用：无副表、无 merge，只做列名解析 + keep_columns 裁剪 + 纵向拼接。
+#  临时工具：实验室分析中心 CSV 未到齐时，供 clean.py / feature_engineering.py 先跑。
+#
+#  与 Task1/merge_config.yaml 的 master 段 schema 完全一致（同一个
+#  ProdcoilDataSReport.* 源、同一个 header/keep_columns），避免双份维护。
+#  rename_patch.yaml 和 master_schema_cache.json 仍与 merge.py 共用（Task1/ 根目录）。
+# ═══════════════════════════════════════════════════════════════
+
+master:
+  filename: "ProdcoilDataSReport.xlsx"
+  search_root: "data/ETL1 Data/ETL1 25.6-26.6"
+  search_pattern: "*/ProdcoilDataSReport.xlsx"
+
+  header_row_start: 11
+  header_row_end: 14
+  data_start_row: 15
+
+  keep_columns:
+    - "E"
+    - "F"
+    - "H"
+    - "P"
+    - "Q"
+    - "S"
+    - "AL"
+    - "KN"
+    - "KS"
+    - "KW"
+    - "LA"
+    - "LE"
+    - "LI"
+    - "LM"
+    - "LQ"
+    - "LU"
+    - "LY"
+    - "MC"
+    - "MG"
+    - "MK"
+    - "MO"
+    - "MS"
+    - "MW"
+    - "NA"
+    - "NE"
+    - "NI"
+    - "NM"
+    - "NQ"
+    - "NU"
+    - "NY"
+    - "OC"
+    - "OG"
+    - "OK"
+    - "OO"
+    - "OS"
+    - "OW"
+    - "PA"
+    - "PE"
+    - "PI"
+    - "PM"
+    - "PR"
+    - "PW"
+    - "QA"
+    - "RX"
+    - "SA"
+    - "SB"
+    - "SD"
+    - "SE"
+    - "SF"
+    - "SI"
+    - "SK"
+    - "SL"
+    - "SN"
+    - "SO"
+    - "SP"
+
+# ── 输出（独立路径，不污染 merged_result_latest.xlsx 这个下游入口）────────
+output:
+  path: "result/data/master_only/master_raw.xlsx"
+  sheet_name: "Result"

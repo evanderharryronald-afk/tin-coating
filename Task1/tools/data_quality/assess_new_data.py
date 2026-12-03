@@ -525,8 +525,37 @@ def assess_prediction(new_df: pd.DataFrame, baseline_df: pd.DataFrame, cfg: dict
     new_clean = build_setpoint_group(new_clean, top_col, bot_col)
 
     try:
-        pred_df = pipeline.predict_batch(new_clean, group_label_col="Setpoint_Group_Label")
-        log(f"  [✓] 推理完成: {len(pred_df)} 行")
+        # 注意：inference.pipeline.PredictionPipeline.predict_batch 内部有一个既有 bug ——
+        # 按组循环时用 result.loc[group_indices] = group_result 赋值，
+        # 这只能更新 result 已有的列，带不出 group_result 里新增的 Top_Predicted_Delta 等预测列。
+        # 这里绕过它，自己逐组调 predict_both_surfaces，把预测列按真实 index 收集进一个 pred_extra，
+        # 最后 join 到 pred_df。
+        pred_df = new_clean.copy()
+        groups = list(new_clean["Setpoint_Group_Label"].unique())
+        extra_rows = []   # list of dicts aligned to pred_df.index
+        for g in groups:
+            mask = pred_df["Setpoint_Group_Label"] == g
+            idx = pred_df.index[mask]
+            if len(idx) == 0:
+                continue
+            try:
+                gr = pipeline.predict_both_surfaces(pred_df.loc[idx], group_label=g)
+                for i in idx:
+                    row = {"__index__": i}
+                    for col in ("Top_Predicted_Weight", "Top_Predicted_Delta",
+                                "Bot_Predicted_Weight", "Bot_Predicted_Delta"):
+                        row[col] = gr.at[i, col] if col in gr.columns else np.nan
+                    extra_rows.append(row)
+            except Exception as e:
+                log(f"  ⚠️ 规格组 {g} 推理失败（跳过）: {e}")
+
+        if extra_rows:
+            extra_df = pd.DataFrame(extra_rows).set_index("__index__")
+            pred_df = pred_df.join(extra_df)
+
+        n_top = pred_df["Top_Predicted_Delta"].notna().sum() if "Top_Predicted_Delta" in pred_df.columns else 0
+        n_bot = pred_df["Bot_Predicted_Delta"].notna().sum() if "Bot_Predicted_Delta" in pred_df.columns else 0
+        log(f"  [✓] 推理完成: Top {n_top} 行、Bot {n_bot} 行（{len(groups)} 个规格组遍历）")
     except Exception as e:
         log(f"  ❌ 推理失败: {e}")
         import traceback; traceback.print_exc()

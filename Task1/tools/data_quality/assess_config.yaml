@@ -1,0 +1,130 @@
+# ═══════════════════════════════════════════════════════════════════════════
+#  assess_config.yaml
+#  新批次主表独立评估：覆盖度 / 输入漂移 / 预测侧监控
+#
+#  运行：
+#    python tools/data_quality/assess_new_data.py                          # 默认读本文件
+#    python tools/data_quality/assess_new_data.py --config <path>          # 显式指定
+# ═══════════════════════════════════════════════════════════════════════════
+
+# ── 路径（相对于 Task1 根目录）──────────────────────────────────────────────
+paths:
+  # 新批次主表：由 tools/master_only/master_extract.py 产出
+  new_data: "result/data/master_only/master_raw_202609-10.xlsx"
+
+  # 训练期 baseline：完整 merged 结果（含实验室真值）
+  baseline_train: "result/data/merged_data/merged_result_latest.xlsx"
+
+  # 训练好的分组模型目录（含 Top2.799_Bot2.799/Top_model.joblib 等）
+  model_dir: "result/trained_models"
+
+  # 评估输出目录（会自动建子目录：coverage/  drift/  prediction/）
+  output_dir: "result/data_quality/assessment_202609"
+
+# ── 评估开关（true = 运行，false = 跳过）────────────────────────────────────
+assessments:
+  coverage: true
+  input_drift: true
+  prediction_monitor: true
+
+# ── 覆盖度评估 ───────────────────────────────────────────────────────────────
+coverage:
+  # 规格组的 Top/Bot 设定值列名（主表原始列名，merge.py 的 rename_patch 可能改了）
+  top_setpoint_col: "Tin Weight_Setpoints[g/m2]_GALV_WEIGHT_TOP_Min"
+  bot_setpoint_col: "Tin Weight_Setpoints[g/m2]_GALV_WEIGHT_BOT_Min"
+
+  # 组内样本量阈值（两个，都算出来，业务方选哪个口径看情况）
+  stable_min: 200       # 样本数 ≥ 此值 = "稳定可用"
+  usable_min: 100       # 样本数 ≥ 此值 = "勉强可用"
+
+  # 训练期白名单（如果填了就只评估这些组在新数据里的覆盖情况；空 = 自动从 baseline_train 里抓）
+  target_groups: []
+
+# ── 输入漂移检测 ─────────────────────────────────────────────────────────────
+input_drift:
+  # 分组列
+  top_setpoint_col: "Tin Weight_Setpoints[g/m2]_GALV_WEIGHT_TOP_Min"
+  bot_setpoint_col: "Tin Weight_Setpoints[g/m2]_GALV_WEIGHT_BOT_Min"
+
+  # 时间字段（用来做按周/月分桶）
+  time_col: "Produce Time"
+
+  # 特征列清单（PSI 检测对象）
+  #   - 36 段电流 GL_1_Avg … GL_36_Avg
+  #   - 工艺：Speed[m/min]_Process_Avg / Dimension_[mm]_Thickness / Dimension_[mm]_Width / Dimension_[mm]_Length
+  #   - 设定值：TOP/BOT Setpoints 的 Avg / Max / Min
+  # 注：这些是"主表原始列名"，clean.py 可能改过。脚本里会先做列名容错。
+  feature_cols:
+    - "Process_Avg"
+    - "Dimension_[mm]_Thickness"
+    - "Dimension_[mm]_Width"
+    - "Dimension_[mm]_Length"
+    - "Tin Weight_Setpoints[g/m2]_GALV_WEIGHT_TOP_Avg"
+    - "Tin Weight_Setpoints[g/m2]_GALV_WEIGHT_TOP_Max"
+    - "Tin Weight_Setpoints[g/m2]_GALV_WEIGHT_TOP_Min"
+    - "Tin Weight_Setpoints[g/m2]_GALV_WEIGHT_BOT_Avg"
+    - "Tin Weight_Setpoints[g/m2]_GALV_WEIGHT_BOT_Max"
+    - "Tin Weight_Setpoints[g/m2]_GALV_WEIGHT_BOT_Min"
+    - "Tining Section_CURRENT[A]_GL_1_Avg"
+    - "Tining Section_CURRENT[A]_GL_2_Avg"
+    - "Tining Section_CURRENT[A]_GL_3_Avg"
+    - "Tining Section_CURRENT[A]_GL_4_Avg"
+    - "Tining Section_CURRENT[A]_GL_5_Avg"
+    - "Tining Section_CURRENT[A]_GL_6_Avg"
+    - "Tining Section_CURRENT[A]_GL_7_Avg"
+    - "Tining Section_CURRENT[A]_GL_8_Avg"
+    - "Tining Section_CURRENT[A]_GL_9_Avg"
+    - "Tining Section_CURRENT[A]_GL_10_Avg"
+    - "Tining Section_CURRENT[A]_GL_11_Avg"
+    - "Tining Section_CURRENT[A]_GL_12_Avg"
+    - "Tining Section_CURRENT[A]_GL_13_Avg"
+    - "Tining Section_CURRENT[A]_GL_14_Avg"
+    - "Tining Section_CURRENT[A]_GL_15_Avg"
+    - "Tining Section_CURRENT[A]_GL_16_Avg"
+    - "Tining Section_CURRENT[A]_GL_17_Avg"
+    - "Tining Section_CURRENT[A]_GL_18_Avg"
+    - "Tining Section_CURRENT[A]_GL_19_Avg"
+    - "Tining Section_CURRENT[A]_GL_20_Avg"
+    - "Tining Section_CURRENT[A]_GL_21_Avg"
+    - "Tining Section_CURRENT[A]_GL_22_Avg"
+    - "Tining Section_CURRENT[A]_GL_23_Avg"
+    - "Tining Section_CURRENT[A]_GL_24_Avg"
+    - "Tining Section_CURRENT[A]_GL_25_Avg"
+    - "Tining Section_CURRENT[A]_GL_26_Avg"
+    - "Tining Section_CURRENT[A]_GL_27_Avg"
+    - "Tining Section_CURRENT[A]_GL_28_Avg"
+    - "Tining Section_CURRENT[A]_GL_29_Avg"
+    - "Tining Section_CURRENT[A]_GL_30_Avg"
+    - "Tining Section_CURRENT[A]_GL_31_Avg"
+    - "Tining Section_CURRENT[A]_GL_32_Avg"
+    - "Tining Section_CURRENT[A]_GL_33_Avg"
+    - "Tining Section_CURRENT[A]_GL_34_Avg"
+    - "Tining Section_CURRENT[A]_GL_35_Avg"
+    - "Tining Section_CURRENT[A]_GL_36_Avg"
+
+  # PSI 阈值（业务口径）
+  psi_stable: 0.1       # < 此值 = 稳定
+  psi_warn: 0.25        # < 此值 but >= psi_stable = 可疑漂移；>= psi_warn = 严重漂移
+
+  # 各规格组内至少多少样本才做 PSI
+  min_samples_per_group: 50
+
+# ── 预测侧监控 ───────────────────────────────────────────────────────────────
+prediction_monitor:
+  # 模型要求的特征列是"清洗后"的列名（Steel_Grade_Encoded、Top_Current_Sum 等）
+  # 脚本内部会做一个轻量清洗，把主表原始列名映射到模型期望列名。
+  top_setpoint_col: "Tin Weight_Setpoints[g/m2]_GALV_WEIGHT_TOP_Min"
+  bot_setpoint_col: "Tin Weight_Setpoints[g/m2]_GALV_WEIGHT_BOT_Min"
+  time_col: "Produce Time"
+
+  # 预测输出列名（模型会自动生成 Top_Predicted_Delta / Bot_Predicted_Delta）
+  pred_delta_top_col: "Top_Predicted_Delta"
+  pred_delta_bot_col: "Bot_Predicted_Delta"
+
+  # 训练期真值 Δ 列名（基线里有实验室值）
+  true_delta_top_col: "Top_Delta"   # 基线数据里的真值 Δ Top
+  true_delta_bot_col: "Bot_Delta"   # 基线数据里的真值 Δ Bot
+
+  # PSI 阈值（预测 Δ vs 真值 Δ 的分布对比）
+  psi_stable: 0.1
+  psi_warn: 0.25
